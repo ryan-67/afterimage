@@ -1,0 +1,24 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Test
+        run: npm test
+      - name: Develop the sample offline
+        run: node bin/afterimage.js demo --out /tmp/afterimage-report.html --no-open --no-model
+      - name: Confirm the report exists
+        run: test -s /tmp/afterimage-report.html

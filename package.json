@@ -1,0 +1,39 @@
+{
+  "name": "afterimage",
+  "version": "0.1.0",
+  "description": "Develop a coding-agent transcript into a filmstrip of decisions, loops, and wasted frames.",
+  "type": "module",
+  "bin": {
+    "afterimage": "./bin/afterimage.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "samples",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/afterimage.js demo --out afterimage-report.html --no-open",
+    "afterimage": "node bin/afterimage.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "agent",
+    "transcript",
+    "filmstrip",
+    "cli",
+    "debugging"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ryan-67/afterimage.git"
+  }
+}
