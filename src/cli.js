@@ -19,12 +19,14 @@ Options:
   --json             Print the analysis as JSON
   --no-html          Skip writing the HTML report
   --no-open          Do not try to open the report
-  --no-model         Ignore API keys and keep the deterministic diagnosis
-  --model <name>     Model name when a key is present (default: gpt-4o-mini)
+  --llm              Opt in to LLM diagnosis. Off by default, even if a key is set
+  --model <name>     Model name used only with --llm (default: gpt-4o-mini)
   -h, --help         Show this help
 
-A model key is optional. Set AFTERIMAGE_API_KEY or OPENAI_API_KEY to refine
-the diagnosis. Without a key, the filmstrip and diagnosis still develop.
+Diagnosis stays local unless you pass --llm. A key in the environment is not
+enough. With --llm, Afterimage redacts secrets, tokens, emails, and home paths
+before sending a compact findings summary. AFTERIMAGE_API_KEY or OPENAI_API_KEY
+is required for that call. Without --llm, the filmstrip and diagnosis still develop.
 `;
 
 export async function main(argv) {
@@ -36,21 +38,24 @@ export async function main(argv) {
 
   const demo = args._[0] === "demo" || args._.length === 0;
   const outPath = resolve(args.out || "afterimage-report.html");
+  const llm = Boolean(args.llm) && !args.noModel;
+  if (llm && !process.env.AFTERIMAGE_API_KEY && !process.env.OPENAI_API_KEY) {
+    throw new Error("LLM diagnosis requires AFTERIMAGE_API_KEY or OPENAI_API_KEY");
+  }
+  const developOptions = { llm, model: args.model };
   let result;
 
   if (demo && args._[0] !== "-" && (args._.length === 0 || args._[0] === "demo")) {
     const sample = resolve(ROOT, "samples/lantern-run.jsonl");
     result = await developFile(sample, {
       sourceName: "samples/lantern-run.jsonl",
-      refine: !args.noModel,
-      model: args.model,
+      ...developOptions,
     });
   } else if (args._[0] === "-") {
     const text = await readStdin();
     result = await develop(text, {
       sourceName: "stdin",
-      refine: !args.noModel,
-      model: args.model,
+      ...developOptions,
     });
   } else {
     const target = args._[0];
@@ -62,10 +67,7 @@ export async function main(argv) {
     if (!existsSync(path)) {
       throw new Error(`No transcript at ${target}`);
     }
-    result = await developFile(path, {
-      refine: !args.noModel,
-      model: args.model,
-    });
+    result = await developFile(path, developOptions);
   }
 
   if (args.json) {
@@ -108,6 +110,7 @@ function parseArgs(argv) {
     else if (token === "--json") args.json = true;
     else if (token === "--no-html") args.noHtml = true;
     else if (token === "--no-open") args.noOpen = true;
+    else if (token === "--llm") args.llm = true;
     else if (token === "--no-model") args.noModel = true;
     else if (token === "-o" || token === "--out") args.out = argv[++i];
     else if (token === "--model") args.model = argv[++i];

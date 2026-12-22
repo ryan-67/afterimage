@@ -1,3 +1,5 @@
+import { redactValue } from "./redact.js";
+
 const SUGGESTIONS = {
   "repeat-fail":
     "Add this instruction: \"If a command fails twice with the same error, stop rerunning it. Read the error, change one thing, then try again.\"",
@@ -56,12 +58,19 @@ export function diagnose(analysis, { source = "transcript" } = {}) {
 }
 
 export async function refineDiagnosis(diagnosis, analysis, options = {}) {
+  if (options.llm !== true) return diagnosis;
+
   const key =
     options.apiKey ||
     process.env.AFTERIMAGE_API_KEY ||
     process.env.OPENAI_API_KEY ||
     "";
-  if (!key) return diagnosis;
+  if (!key) {
+    return {
+      ...diagnosis,
+      refineError: "LLM diagnosis requires AFTERIMAGE_API_KEY or OPENAI_API_KEY",
+    };
+  }
 
   const baseUrl = (
     options.baseUrl ||
@@ -81,26 +90,28 @@ export async function refineDiagnosis(diagnosis, analysis, options = {}) {
       },
       {
         role: "user",
-        content: JSON.stringify({
-          deterministic: {
-            summary: diagnosis.summary,
-            suggestion: diagnosis.suggestion,
-          },
-          stats: analysis.stats,
-          findings: diagnosis.findings.slice(0, 8),
-          markedFrames: analysis.frames
-            .filter((frame) => frame.marks.length)
-            .slice(0, 12)
-            .map((frame) => ({
-              index: frame.index,
-              kind: frame.kind,
-              title: frame.title,
-              command: frame.command,
-              marks: frame.marks,
-              body: clip(frame.body, 180),
-              output: clip(frame.output, 180),
-            })),
-        }),
+        content: JSON.stringify(
+          redactValue({
+            deterministic: {
+              summary: diagnosis.summary,
+              suggestion: diagnosis.suggestion,
+            },
+            stats: analysis.stats,
+            findings: diagnosis.findings.slice(0, 8),
+            markedFrames: analysis.frames
+              .filter((frame) => frame.marks.length)
+              .slice(0, 12)
+              .map((frame) => ({
+                index: frame.index,
+                kind: frame.kind,
+                title: frame.title,
+                command: frame.command,
+                marks: frame.marks,
+                body: clip(frame.body, 180),
+                output: clip(frame.output, 180),
+              })),
+          }),
+        ),
       },
     ],
   };

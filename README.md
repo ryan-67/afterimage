@@ -4,7 +4,7 @@ Develop a coding-agent or chat-agent transcript into a filmstrip of the run.
 
 Afterimage reads a JSONL or plain-text log and lays the session out as frames: prompts, decisions, tool calls, retries, questions, and replies. Frames that burned in — wasted loops, the same command failing again, a question the agent could have answered from earlier output — get a grease-pencil ring. The strip ends with a short diagnosis and one concrete change to the agent's instructions or skill.
 
-It is a local CLI and a single HTML file. No account, no server, no API key required.
+It is a local CLI and a single HTML file. No account, no server, no API key required. Transcripts stay on the machine unless you explicitly pass `--llm`.
 
 ## Why it exists
 
@@ -58,16 +58,18 @@ JSONL can be one event per line. Afterimage understands common shapes: `role` + 
 
 Plain text can use `user:` / `assistant:` turns, `$ command` shell lines, and `tool:` / `result:` blocks. The sample text file shows the dialect.
 
-### Optional model refine
+### Optional LLM diagnosis
 
-If `AFTERIMAGE_API_KEY` or `OPENAI_API_KEY` is set, Afterimage may send a compact findings summary to an OpenAI-compatible chat endpoint and rewrite the diagnosis. The filmstrip itself never depends on that call. If the request fails, the deterministic diagnosis stays.
+LLM diagnosis is off by default. A key in the environment does not turn it on.
+
+Pass `--llm` to opt in. Afterimage then needs `AFTERIMAGE_API_KEY` or `OPENAI_API_KEY`, redacts secrets, tokens, emails, and home paths, and sends a compact findings summary to an OpenAI-compatible chat endpoint. The filmstrip itself never depends on that call. If the request fails, the deterministic diagnosis stays.
 
 ```bash
 export AFTERIMAGE_API_KEY=...
-afterimage samples/lantern-run.jsonl --model gpt-4o-mini
+afterimage samples/lantern-run.jsonl --llm --model gpt-4o-mini
 ```
 
-Override the endpoint with `AFTERIMAGE_BASE_URL`. Pass `--no-model` to ignore keys.
+Override the endpoint with `AFTERIMAGE_BASE_URL`. Without `--llm`, Afterimage never opens a network connection for diagnosis.
 
 ## Example output
 
@@ -115,7 +117,7 @@ The diagnosis names the deepest burn and suggests one instruction change, such a
 - Pairing of tool calls and results is best-effort. Odd log formats may land as separate frames.
 - Plain-text parsing expects speaker labels or `$` commands. A freeform essay with no structure becomes a short, dull strip.
 - Afterimage does not execute the original tools, recover compacted history, or score token cost.
-- The optional model refine sends findings, not a promise of privacy beyond your own key and endpoint. Do not point it at a transcript you cannot share with that provider.
+- `--llm` sends a redacted findings summary to the configured model endpoint. Redaction is best-effort. Do not pass `--llm` for a transcript you cannot share with that provider.
 - The HTML report is a local file. It does not live-tail a running agent.
 
 ## Project layout
@@ -125,7 +127,8 @@ bin/afterimage.js     CLI entry
 src/parse.js          JSONL and plain text
 src/frames.js         events → frames
 src/analyze.js        loops, retries, askable questions
-src/diagnose.js       deterministic diagnosis, optional model
+src/diagnose.js       deterministic diagnosis, optional --llm refine
+src/redact.js         redacts snippets before an --llm request
 src/report.js         terminal strip and HTML report
 samples/              offline demo transcripts
 test/                 node:test suite
