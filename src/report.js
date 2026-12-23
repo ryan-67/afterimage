@@ -29,7 +29,7 @@ export function renderTerminal(report) {
     lines.push(`Model refine skipped: ${diagnosis.refineError}. Deterministic diagnosis kept.`);
   } else {
     lines.push("");
-    lines.push("Developed without a model key.");
+    lines.push("Developed locally. LLM diagnosis was not requested.");
   }
   return lines.join("\n");
 }
@@ -95,7 +95,7 @@ export function renderHtml(report) {
   </section>
 
   <footer>
-    Afterimage keeps the transcript on this machine. The report is a single HTML file.
+    Afterimage keeps the transcript on this machine unless you pass --llm. The report is a single HTML file.
   </footer>
 
   <script id="afterimage-data" type="application/json">${data}</script>

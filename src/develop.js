@@ -13,8 +13,8 @@ export async function develop(input, options = {}) {
   const analysis = analyzeFrames(frames);
   let diagnosis = diagnose(analysis, { source: sourceName });
 
-  if (options.refine !== false) {
-    diagnosis = await refineDiagnosis(diagnosis, analysis, options);
+  if (options.llm === true) {
+    diagnosis = await refineDiagnosis(diagnosis, analysis, { ...options, llm: true });
   }
 
   const report = {

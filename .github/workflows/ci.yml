@@ -19,6 +19,6 @@ jobs:
       - name: Test
         run: npm test
       - name: Develop the sample offline
-        run: node bin/afterimage.js demo --out /tmp/afterimage-report.html --no-open --no-model
+        run: node bin/afterimage.js demo --out /tmp/afterimage-report.html --no-open
       - name: Confirm the report exists
         run: test -s /tmp/afterimage-report.html

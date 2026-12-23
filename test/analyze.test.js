@@ -66,20 +66,81 @@ describe("diagnose", () => {
     assert.ok(diagnosis.wastePct > 0);
   });
 
-  it("does not call a model when no key is present", async () => {
+  it("does not call a model when --llm is not set, even if a key is present", async () => {
     const analysis = await analyzeSample("lantern-run.jsonl");
     const diagnosis = diagnose(analysis);
     const previousAfter = process.env.AFTERIMAGE_API_KEY;
     const previousOpen = process.env.OPENAI_API_KEY;
-    delete process.env.AFTERIMAGE_API_KEY;
-    delete process.env.OPENAI_API_KEY;
+    const previousFetch = globalThis.fetch;
+    let called = 0;
+    process.env.AFTERIMAGE_API_KEY = "test-afterimage-key";
+    process.env.OPENAI_API_KEY = "test-openai-key";
+    globalThis.fetch = async () => {
+      called += 1;
+      throw new Error("fetch should not run without --llm");
+    };
     try {
-      const refined = await refineDiagnosis(diagnosis, analysis, { apiKey: "" });
+      const refined = await refineDiagnosis(diagnosis, analysis, {
+        apiKey: "explicit-key",
+      });
+      assert.equal(called, 0);
       assert.equal(refined.refined, false);
       assert.equal(refined.summary, diagnosis.summary);
     } finally {
+      globalThis.fetch = previousFetch;
       if (previousAfter !== undefined) process.env.AFTERIMAGE_API_KEY = previousAfter;
+      else delete process.env.AFTERIMAGE_API_KEY;
       if (previousOpen !== undefined) process.env.OPENAI_API_KEY = previousOpen;
+      else delete process.env.OPENAI_API_KEY;
+    }
+  });
+
+  it("redacts secrets, tokens, emails, and home paths before an --llm request", async () => {
+    const analysis = await analyzeSample("lantern-run.jsonl");
+    analysis.frames[0].marks = ["askable"];
+    analysis.frames[0].body =
+      "Contact dev@examplecorp.com about /home/alice/secret and token sk-test-abc123456789";
+    analysis.frames[0].output = "Authorization: Bearer super-secret-token C:\\Users\\alice\\notes.txt";
+    const diagnosis = diagnose(analysis);
+    diagnosis.findings.unshift({
+      kind: "askable",
+      severity: "high",
+      title: "Asked instead of checking",
+      detail: "Asked about ghp_abcdefghijklmnopqrstuv and /Users/alice/project",
+      frames: [1],
+    });
+
+    const previousFetch = globalThis.fetch;
+    let payload = "";
+    globalThis.fetch = async (_url, init) => {
+      payload = String(init.body || "");
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: '{"summary":"Refined.","suggestion":"Change one line."}' } }],
+        }),
+      };
+    };
+
+    try {
+      const refined = await refineDiagnosis(diagnosis, analysis, {
+        llm: true,
+        apiKey: "test-key",
+        baseUrl: "https://example.invalid/v1",
+      });
+      assert.equal(refined.refined, true);
+      assert.match(payload, /\[redacted-email\]/);
+      assert.match(payload, /\[redacted-home\]/);
+      assert.match(payload, /\[redacted-secret\]/);
+      assert.doesNotMatch(payload, /dev@examplecorp\.com/);
+      assert.doesNotMatch(payload, /\/home\/alice/);
+      assert.doesNotMatch(payload, /\/Users\/alice/);
+      assert.doesNotMatch(payload, /C:\\\\Users\\\\alice/);
+      assert.doesNotMatch(payload, /sk-test-abc123456789/);
+      assert.doesNotMatch(payload, /ghp_abcdefghijklmnopqrstuv/);
+      assert.doesNotMatch(payload, /super-secret-token/);
+    } finally {
+      globalThis.fetch = previousFetch;
     }
   });
 });
